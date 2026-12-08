@@ -6,12 +6,15 @@
   "description": "Preview plugins for Qbird. Each package is a self-contained HTML entry served over qbird-plugin://.",
   "license": "MIT",
   "scripts": {
-    "build": "node shared/build.mjs"
+    "build": "node shared/build.mjs",
+    "fixtures": "node fixtures/generate.mjs",
+    "test": "node --test test/grid_model.test.mjs"
   },
   "devDependencies": {
     "docx": "^9.16.2",
     "docx-preview": "^0.3.6",
     "esbuild": "^0.25.10",
+    "fflate": "^0.8.4",
     "xlsx": "^0.18.5"
   }
 }

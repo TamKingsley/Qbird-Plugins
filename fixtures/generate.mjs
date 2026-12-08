@@ -1,6 +1,6 @@
 // Regenerates the fixture files used for manual checks and screenshots.
 // All content is invented: no real document, name or number may be committed.
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +16,8 @@ import {
   WidthType,
 } from "docx";
 import * as XLSX from "xlsx";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { columnLabel } from "../packages/office-preview/src/grid_model.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -101,10 +103,69 @@ const detail = XLSX.utils.aoa_to_sheet([
 detail["!cols"] = [{ wch: 12 }, { wch: 10 }, { wch: 8 }, { wch: 10 }, { wch: 16 }];
 XLSX.utils.book_append_sheet(book, detail, "明细");
 
-XLSX.writeFile(book, path.join(here, "sample.xlsx"));
+/// SheetJS writes no pane element, so frozen panes are added afterwards by
+/// rewriting the worksheet part. `panes` maps a part path to {rows, cols}.
+function withFrozenPanes(buffer, panes) {
+  const files = unzipSync(new Uint8Array(buffer));
+  for (const [part, pane] of Object.entries(panes)) {
+    if (!files[part]) continue;
+    let xml = strFromU8(files[part]);
+    const topLeft = `${columnLabel(pane.cols)}${pane.rows + 1}`;
+    const active = pane.rows && pane.cols ? "bottomRight" : pane.rows ? "bottomLeft" : "topRight";
+    const element =
+      `<pane xSplit="${pane.cols}" ySplit="${pane.rows}" topLeftCell="${topLeft}" ` +
+      `activePane="${active}" state="frozen"/>`;
+    xml = xml.replace(/<sheetView\b([^>]*?)(\/?)>/, (_match, attrs, selfClose) =>
+      selfClose ? `<sheetView${attrs}>${element}</sheetView>` : `<sheetView${attrs}>${element}`,
+    );
+    files[part] = strToU8(xml);
+  }
+  return Buffer.from(zipSync(files));
+}
+
+XLSX.writeFile(book, path.join(here, "sample.xlsx"), { bookType: "xlsx", type: "buffer" });
+const plain = await readFile(path.join(here, "sample.xlsx"));
+await writeFile(
+  path.join(here, "sample.xlsx"),
+  withFrozenPanes(plain, { "xl/worksheets/sheet1.xml": { rows: 1, cols: 1 } }),
+);
+
+/// A sheet big enough that the DOM-table version had to truncate: 5000 rows,
+/// frozen header row and first column, one merged banner cell.
+const bigBook = XLSX.utils.book_new();
+const rows = [["区域", "单据号", "日期", "金额", "税额", "合计"]];
+for (let i = 0; i < 5000; i += 1) {
+  rows.push([
+    ["华北", "华南", "西部", "华东"][i % 4],
+    `B-${100000 + i}`,
+    `2026-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 28) + 1).padStart(2, "0")}`,
+    Math.round((i % 997) * 13.7) / 10,
+    Math.round((i % 997) * 1.78) / 10,
+    Math.round((i % 997) * 15.48) / 10,
+  ]);
+}
+const big = XLSX.utils.aoa_to_sheet([["大数据量示例（虚构）"], ...rows]);
+big["!ref"] = `A1:F${rows.length + 1}`;
+big["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+big["!cols"] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 12 }];
+XLSX.utils.book_append_sheet(bigBook, big, "明细");
+
+const brief = XLSX.utils.aoa_to_sheet([
+  ["说明"],
+  ["这个工作簿只用于验证网格渲染与大表滚动，数据均为虚构。"],
+]);
+XLSX.utils.book_append_sheet(bigBook, brief, "说明");
+
+XLSX.writeFile(bigBook, path.join(here, "sample-big.xlsx"), { bookType: "xlsx", type: "buffer" });
+const bigPlain = await readFile(path.join(here, "sample-big.xlsx"));
+await writeFile(
+  path.join(here, "sample-big.xlsx"),
+  withFrozenPanes(bigPlain, { "xl/worksheets/sheet1.xml": { rows: 1, cols: 1 } }),
+);
 
 console.log(`sample.docx  ${(docxBytes.length / 1024).toFixed(0)} KiB`);
-console.log("sample.xlsx  written");
+console.log("sample.xlsx  written (frozen first row + first column)");
+console.log("sample-big.xlsx  written (5001 rows, merged banner, frozen panes)");
 
 // A file with no plugin behind it, to check the "no preview" fallback path.
 await writeFile(path.join(here, "sample.qdemo"), "Qbird plugin dispatch fixture\n", "utf8");

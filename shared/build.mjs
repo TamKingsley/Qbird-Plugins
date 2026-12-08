@@ -43,6 +43,9 @@ async function buildOne(name) {
     minify: true,
     target: ["chrome110"],
     legalComments: "none",
+    // The frame has no console anyone reads; SheetJS routes some diagnostics
+    // through it, which would otherwise sit in the shipped file.
+    drop: ["console", "debugger"],
     write: false,
   });
   const script = bundled.outputFiles[0].text;

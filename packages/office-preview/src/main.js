@@ -5,13 +5,25 @@ const nameBox = document.getElementById("name");
 const statusBox = document.getElementById("status");
 const view = document.getElementById("view");
 const errorBox = document.getElementById("error");
+const tabbar = document.getElementById("tabbar");
+const statusbar = document.getElementById("statusbar");
 
 // The token comes in with the bytes and must be echoed back: it is the only way
 // the host can tell this frame's report apart from another frame's.
 let token = "";
 
+/// The sheet view owns the bottom bars; a document must not inherit them.
+function clearChrome() {
+  view.removeAttribute("data-sheet-mode");
+  tabbar.hidden = true;
+  tabbar.replaceChildren();
+  statusbar.hidden = true;
+  statusbar.replaceChildren();
+}
+
 function fail(message) {
   view.replaceChildren();
+  clearChrome();
   errorBox.hidden = false;
   errorBox.textContent = message;
   statusBox.textContent = "";
@@ -35,8 +47,9 @@ window.addEventListener("message", async (event) => {
   statusBox.textContent = "正在解析…";
   errorBox.hidden = true;
   try {
+    clearChrome();
     if (extension === "docx") await renderDocx(bytes, view);
-    else if (extension === "xlsx" || extension === "xls") renderWorkbook(bytes, view);
+    else if (extension === "xlsx" || extension === "xls") renderWorkbook(bytes, view, { tabbar, statusbar });
     else throw new Error(`这个插件不处理 .${extension} 文件`);
     statusBox.textContent = "";
     parent.postMessage({ type: "qbird:ready", token }, "*");
