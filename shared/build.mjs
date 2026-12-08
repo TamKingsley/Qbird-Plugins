@@ -14,6 +14,15 @@ const outRoot = path.join(root, "build");
 const MARKER = "<!--BUNDLE-->";
 const ENTRY_LIMIT = 8 * 1024 * 1024;
 
+/// Every library that ends up inside preview.html, with the licence file its
+/// package ships. Listed explicitly so a new dependency cannot slip in unnoticed.
+const BUNDLED_LICENCES = {
+  "docx-preview": "LICENSE",
+  xlsx: "LICENSE",
+  jszip: "LICENSE.markdown",
+  fflate: "LICENSE",
+};
+
 const kib = (bytes) => `${(bytes / 1024).toFixed(0)} KiB`;
 
 async function packageNames() {
@@ -46,6 +55,15 @@ async function buildOne(name) {
   await mkdir(out, { recursive: true });
   await writeFile(path.join(out, "preview.html"), html, "utf8");
   await copyFile(path.join(dir, "plugin.json"), path.join(out, "plugin.json"));
+
+  // The bundle is minified with legal comments stripped, so the notices have to
+  // travel with it: Apache-2.0 requires the license text to be redistributed.
+  await copyFile(path.join(root, "THIRD_PARTY_LICENSES.md"), path.join(out, "THIRD_PARTY_LICENSES.md"));
+  const licences = path.join(out, "LICENSES");
+  await mkdir(licences, { recursive: true });
+  for (const [pkg, file] of Object.entries(BUNDLED_LICENCES)) {
+    await copyFile(path.join(root, "node_modules", pkg, file), path.join(licences, `${pkg}.txt`));
+  }
 
   const size = (await stat(path.join(out, "preview.html"))).size;
   if (size > ENTRY_LIMIT) throw new Error(`${name}: preview.html is ${kib(size)}, over the 8 MiB entry cap`);
