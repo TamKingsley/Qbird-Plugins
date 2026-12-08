@@ -1,0 +1,17 @@
+{
+  "name": "qbird-plugins",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Preview plugins for Qbird. Each package is a self-contained HTML entry served over qbird-plugin://.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node shared/build.mjs"
+  },
+  "devDependencies": {
+    "docx": "^9.16.2",
+    "docx-preview": "^0.3.6",
+    "esbuild": "^0.25.10",
+    "xlsx": "^0.18.5"
+  }
+}

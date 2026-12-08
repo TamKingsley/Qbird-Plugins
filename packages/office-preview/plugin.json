@@ -1,0 +1,15 @@
+{
+  "id": "org.qbird.office-preview",
+  "name": "Office 预览",
+  "version": "0.1.0",
+  "api": 1,
+  "runtime": "sandbox-iframe",
+  "contributes": {
+    "preview": [
+      { "extensions": ["docx"], "entry": "preview.html", "maxBytes": 8388608 },
+      { "extensions": ["xlsx", "xls"], "entry": "preview.html", "maxBytes": 8388608 }
+    ]
+  },
+  "capabilities": [],
+  "limits": { "timeoutMs": 20000 }
+}

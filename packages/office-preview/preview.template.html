@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Office 预览</title>
+    <style>
+      :root {
+        --paper: #fffdfa;
+        --ink: #4a3d34;
+        --ink-2: #7a6a5c;
+        --ink-3: #a2948a;
+        --line: #e7dfd6;
+        --accent: #b4703f;
+        --wash: #f6efe6;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--wash);
+        color: var(--ink);
+        font: 13px/1.6 "Segoe UI", system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        background: rgba(255, 253, 250, 0.94);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(6px);
+      }
+      #name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      #status { color: var(--ink-3); font-size: 12px; }
+      #error {
+        margin: 24px;
+        padding: 14px 16px;
+        border: 1px solid #e6c9b8;
+        border-radius: 10px;
+        background: #fdf3ec;
+        color: #a2472a;
+        white-space: pre-wrap;
+      }
+      main { padding: 16px; }
+      /* docx */
+      .docx-wrapper {
+        background: transparent !important;
+        padding: 0 !important;
+        display: grid;
+        gap: 14px;
+        justify-content: center;
+      }
+      .docx-wrapper > section.docx {
+        margin: 0 auto !important;
+        padding: 56px 64px !important;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        box-shadow: 0 2px 10px rgba(74, 61, 52, 0.08);
+        background: var(--paper) !important;
+        overflow: hidden;
+      }
+      /* sheet */
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .tabs button {
+        padding: 4px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        border-color: var(--accent);
+        background: #fff;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .sheet {
+        width: fit-content;
+        max-width: 100%;
+        overflow: auto;
+        max-height: calc(100vh - 120px);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+      .sheet table {
+        border-collapse: collapse;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .sheet th,
+      .sheet td {
+        border: 1px solid var(--line);
+        padding: 3px 8px;
+        text-align: left;
+        vertical-align: top;
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sheet thead th {
+        position: sticky;
+        top: 0;
+        background: var(--wash);
+        z-index: 1;
+      }
+      .note { margin: 8px 2px 0; color: var(--ink-3); font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="name">等待文件…</span>
+      <span id="status"></span>
+    </header>
+    <main id="view"></main>
+    <div id="error" hidden></div>
+    <!--BUNDLE-->
+  </body>
+</html>
