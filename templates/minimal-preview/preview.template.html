@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Nothing loads from outside: the frame runs with default-src 'none'. -->
+    <title>Hello 预览</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #1f2328;
+        --dim: #6b7280;
+        --line: #e5e7eb;
+        --paper: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #e6e6e6;
+          --dim: #9ca3af;
+          --line: #33383f;
+          --paper: #1b1e22;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--paper);
+        color: var(--ink);
+        font: 13px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      header strong { font-weight: 500; }
+      header span { color: var(--dim); font-size: 12px; }
+      main { flex: 1; overflow: auto; padding: 16px; }
+      dl { display: grid; grid-template-columns: 80px 1fr; gap: 6px 12px; margin: 0 0 16px; }
+      dt { color: var(--dim); }
+      dd { margin: 0; }
+      pre {
+        margin: 0;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--ink) 4%, transparent);
+        font: 12px/1.7 ui-monospace, "Cascadia Mono", Consolas, monospace;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      footer { padding: 6px 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+      #error { display: none; padding: 16px; color: #b42318; }
+    </style>
+  </head>
+  <body>
+    <header><strong id="name">未命名文件</strong><span id="status">正在解析…</span></header>
+    <main>
+      <div id="error"></div>
+      <dl>
+        <dt>扩展名</dt><dd id="ext">—</dd>
+        <dt>体积</dt><dd id="size">—</dd>
+      </dl>
+      <pre id="head">—</pre>
+    </main>
+    <footer id="foot">这里放状态栏内容，也可以整条去掉</footer>
+    <!--BUNDLE-->
+  </body>
+</html>

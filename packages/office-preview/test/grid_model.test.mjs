@@ -19,7 +19,7 @@ import {
   selectionBounds,
   visibleCols,
   visibleRows,
-} from "../packages/office-preview/src/grid_model.js";
+} from "../src/grid_model.js";
 
 const VIEW_W = 400;
 const VIEW_H = 300;

@@ -1,102 +1,188 @@
 # Qbird Plugins
 
-Read-only preview plugins for [Qbird](https://github.com/TamKingsley/Qbird). Every package builds into a
-folder that Qbird installs as-is: `plugin.json` plus one self-contained `preview.html`.
+Preview plugins for [Qbird](https://github.com/TamKingsley/Qbird). A plugin is one self-contained
+HTML file plus a `plugin.json`; the host serves it over `qbird-plugin://` inside a sandboxed frame
+and hands it the bytes of one attachment.
 
-The plugin protocol lives in the main repository (`docs/PLUGIN.md`); this repository only holds
-implementations, their dependencies and fixtures.
+This repository holds the official plugins, the SDK, the template, and the index the marketplace
+reads. The protocol itself lives in the main repository: [`docs/PLUGIN.md`](https://github.com/TamKingsley/Qbird/blob/main/docs/PLUGIN.md)
+and [`docs/PLUGIN.schema.json`](https://github.com/TamKingsley/Qbird/blob/main/docs/PLUGIN.schema.json).
 
-## Packages
+## Layout
 
-| Package | Formats | Renderer | Status |
-| --- | --- | --- | --- |
-| `office-preview` | `docx`, `xlsx`, `xls` | docx-preview + canvas grid | working, read-only |
-| planned | `pptx`, `ofd`, `uot`/`uos`/`uop` (UOF 3.0), Pages/Numbers/Keynote | — | not started |
-
-### Sheet grid
-
-`.xlsx` / `.xls` render on a canvas rather than as a DOM table, so row count stops driving cost:
-
-- Column letters (A, B, … AA) and row numbers, both sticky.
-- Grid lines extend to the viewport edge, not just to the used range.
-- Frozen panes read from the worksheet XML (`<pane>`): frozen rows and columns stay put while the
-  rest scrolls.
-- Cell selection with drag, column/row header selection, corner select-all, and the current
-  address + value in the status bar.
-- Merged cells honour their span.
-- Zoom 50 %–200 % from the status bar or Ctrl+wheel; the scroll offset scales with it.
-- Virtual scrolling: only the visible window is painted, so a 5000-row sheet costs the same per
-  frame as a 5-row one. Nothing is truncated any more.
-
-## Build
-
-```bash
-npm install
-npm run build            # all packages -> build/<name>/
-node shared/build.mjs office-preview   # one package
+```
+packages/<name>/        one plugin: plugin.json, preview.template.html, src/, test/
+sdk/                    @qbird/plugin-sdk — handshake only, renders nothing
+templates/minimal-preview/  copy this to start a plugin
+scripts/                build (bundle) · pack (zip + digest + index) · verify (CI gate)
+registry/index.json     what the marketplace reads; generated, never edited by hand
+fixtures/               sample files, all invented
+docs/                   getting started, submission rules
 ```
 
-The build bundles `src/main.js` with esbuild and inlines the result into `preview.template.html`
-at the `<!--BUNDLE-->` marker. Nothing is fetched at runtime: a plugin must stay a single file,
-because the frame is sandboxed into an opaque origin where `'self'` subresources never match.
+A package folder name must equal the last segment of its id: `org.qbird.office-preview` lives in
+`packages/office-preview`.
 
-Install in Qbird: **设置 → 插件 → 从文件夹安装…** and pick the built folder (the one containing
-`plugin.json`).
+## Plugin SDK
 
-## Tests
+The host posts the file once and waits for exactly one report. Three things decide whether that
+works, and the protocol cannot tell you about them when they go wrong:
+
+| What | Wrong | What the author sees |
+| --- | --- | --- |
+| Echo the token back | Host drops the report as "not this frame" | Spinner forever |
+| Send `ready` after the first paint | Skeleton is torn down over an empty pane | A white flash |
+| Report a crash that happens before the bytes arrive | No token yet, so it cannot be sent | "No response" after 20 s |
+
+`definePreview` handles all three. It renders nothing.
+
+```js
+import { definePreview } from "@qbird/plugin-sdk";
+
+definePreview(({ name, extension, bytes, size }) => {
+  document.getElementById("title").textContent = name;
+  render(bytes);
+});
+```
+
+Or route by extension — the host already dispatches by extension, so this removes a step. `"*"` is
+the fallback for anything not listed:
+
+```js
+definePreview(
+  {
+    docx: async ({ bytes }) => renderDocx(bytes),
+    xlsx: ({ bytes }) => renderSheet(bytes),
+    xls: ({ bytes }) => renderSheet(bytes),
+  },
+  {
+    onError(_error, message) {
+      document.getElementById("error").textContent = message;
+    },
+  },
+);
+```
+
+### Handler context
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | `string` | File name only. Never a path — the host does not have one to give. |
+| `extension` | `string` | Lowercase, no dot, `""` when the name has none. |
+| `bytes` | `Uint8Array` | A copy. Mutating it affects nothing else. |
+| `size` | `number` | `bytes.byteLength`. |
+
+### Behaviour
+
+- Return a promise to keep the host waiting; `qbird:ready` is sent when it settles. Send it before
+  the first paint and the panel is torn down over an empty pane.
+- Throw or reject and `qbird:error` goes out with your message (trimmed to 400 chars). Make it
+  something a user can act on — it is the only text they see.
+- `onError` runs before the report, for drawing an error state inside the plugin. The host paints
+  its own panel over the frame anyway and offers "仍然显示"; `onError` is what shows underneath.
+- One report per preview, ever. A second one is ignored by the host.
+- `definePreview` returns `{ ready }`, a promise that settles after the first preview. Testing aid.
+
+### What the SDK does not do
+
+No rendering, no components, no host APIs (there are none to wrap), no version negotiation.
+A UI kit would lock the bundle's size and the plugin's look; neither belongs here.
+
+### Installing it
+
+Inside this repository the workspace link resolves it, and the build aliases
+`@qbird/plugin-sdk` to `sdk/src/index.js`, so nothing has to be installed. From outside, do one of:
 
 ```bash
+npm install file:../Qbird-Plugins/sdk      # tarball or path
+```
+
+or copy `sdk/src/index.js` into your project — it is ~120 lines with no dependencies. Both are
+supported; the file is the whole SDK. It is not on npm yet.
+
+## Start a plugin
+
+```bash
+cp -r templates/minimal-preview packages/hello
+npm run build -- hello          # -> build/hello/
+npm run pack -- hello           # -> dist/hello-0.1.0.zip, index entry
+npm run verify                  # what CI runs
+```
+
+Then install `build/hello/` in Qbird (**设置 → 插件 → 从文件夹安装…**) and open any `.hello` file.
+Step-by-step detail: [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md).
+
+## Update a plugin
+
+Only the package you are touching changes; leave the others alone.
+
+```bash
+# edit packages/<name>/src/*, then bump "version" in its plugin.json
 npm test
+npm run pack -- <name>          # rebuilds, rezips, rewrites its index entry
+npm run verify
+git commit -am "feat(<name>): ..."
+git tag -a <name>-v<version>    # e.g. office-preview-v0.2.0
+git push origin main --follow-tags
 ```
 
-`test/grid_model.test.mjs` covers the geometry that is easy to get wrong and impossible to eyeball
-— frozen-pane offsets, hit testing, visible windows, the "scroll to the end lands the last cell on
-the edge" invariant, merges and zoom. Rendering itself is checked by screenshot (below).
+The tag triggers `release.yml`: it rebuilds, refuses to publish if `registry/index.json` would
+change (that would mean the archive is not reproducible), uploads `dist/<name>-<version>.zip`, and
+the committed `download` URL starts resolving. Bump the version first — the workflow fails when the
+tag and `plugin.json` disagree.
 
-## Fixtures
+## Commands
 
-```bash
-npm run fixtures
-```
-
-Writes `sample.docx`, `sample.xlsx`, `sample-big.xlsx` and `sample.qdemo`. `sample.xlsx` has a
-frozen first row and first column; `sample-big.xlsx` has 5001 rows, a merged banner and the same
-freeze, to exercise virtual scrolling. All names and numbers are invented; never commit a real
-document.
-
-## Local preview in a plain browser
-
-```bash
-npm run build && node dev/harness.mjs
-# open dev/harness.html#sample.xlsx (or #sample-big.xlsx|4400 for a scrolled view)
-```
-
-The harness feeds a fixture into the built `preview.html` over `postMessage`, exactly as the host
-does. It exists for screenshots and layout work; it is not shipped to users.
+| Command | Does |
+| --- | --- |
+| `npm run build [name…]` | esbuild → single HTML, inlines dependencies, writes per-package license notices |
+| `npm run pack [name…]` | build + reproducible zip + sha256 + index entry; drops entries whose package is gone |
+| `npm test` | `node --test` over `packages/**/*.test.mjs` |
+| `npm run verify` | build then check manifests, output and index (this is the CI gate) |
+| `npm run fixtures` | regenerate the sample files |
+| `npm run dev` | write `dev/harness.html` to open a built plugin in a plain browser |
 
 ## Constraints a package must respect
 
-- `api: 1`, `runtime: "sandbox-iframe"`, `capabilities: []`.
-- Entry must be a single HTML file under 8 MiB; `maxBytes` may not exceed the host cap.
-- No network, no workers, no `eval`; scripts and styles must be inline.
-- Read-only: the plugin receives the file bytes and renders them. It never gets a path, an
-  identity or database access, and it cannot write anything back.
+- `api: 1`, `runtime: "sandbox-iframe"`, `capabilities: []` — anything else is refused at install.
+- One HTML entry under 8 MiB. No network, no workers, no `eval`; scripts, styles, images and fonts
+  must be inline or `data:`.
+- Read-only. The plugin gets bytes and a file name; no paths, no identity, no database, no write-back.
+- The frame shares the app's renderer process, so a long synchronous task stalls the whole UI, not
+  just the panel. Chunk heavy parsing or accept that trade knowingly.
 
-## Risks and limits
+## Index and the marketplace
 
-Recorded here so a later version does not have to rediscover them.
+`registry/index.json` is the only thing a client reads. Shape:
+[`registry/index.schema.json`](registry/index.schema.json). Two rules matter more than the rest:
 
-| Area | Status | Note |
-| --- | --- | --- |
-| Protocol surface | **unchanged** | Still `api: 1`, `capabilities: []`, read-only, one `postMessage` in and one report out. The grid adds no message types. |
-| Network | **none** | Response CSP stays `default-src 'none'`. No fetch, no fonts, no images from outside the file. |
-| Entry size | **within cap** | 521 KiB against the 8 MiB entry limit; the grid itself adds ~14 KiB. |
-| `maxBytes` | unchanged (8 MiB) | Bound on the bytes handed over, not on what they become once parsed. A spreadsheet inflates roughly 10–20× in memory; that gap is the real limit, not the transfer size. |
-| Memory | **unbounded by the host** | A sandboxed iframe has no memory quota the host can enforce. The zip container is released after the pane lookups, which keeps one copy of the inflated parts from living as long as the tab, but a hostile file can still allocate heavily before any check runs. |
-| Main thread | **shared with the host** | The frame runs in the same renderer process as the app, so a long task in the plugin stalls the app UI, not just the panel. Virtual scrolling keeps a frame at O(visible cells); parsing (`XLSX.read`) is still one synchronous step and is the part that can exceed `timeoutMs` on a large file. Hit that and the host shows the normal "no response" panel with retry — the plugin cannot report a timeout it is itself blocking. |
-| Paths | **not exposed** | Freeze data is read from parts inside the file bytes, through SheetJS's own container; the plugin still never sees a filesystem path. |
+- **Extensions are unique across the whole index.** Two plugins claiming `.docx` means one of them
+  silently never runs. `verify` enforces this.
+- **`tier` distinguishes official from listed.** `official` means maintained here; `community`
+  means reviewed as a manifest, not as code. Do not blur the two.
 
-## License
+Community plugins live in their own repositories and only add an index entry here — see
+[`docs/SUBMIT.md`](docs/SUBMIT.md).
 
-MIT for this repository's own code. Bundled third-party code keeps its own license — see
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+## Licenses
+
+This repository's own code is MIT (`LICENSE`, © 2026 Tam).
+
+Every build writes `THIRD_PARTY_LICENSES.md` and `LICENSES/` into the built folder, derived from what
+esbuild actually inlined — not from a hand-kept list, so a dependency cannot be forgotten. For
+`office-preview` that is:
+
+| Package | Version | License | Role |
+| --- | --- | --- | --- |
+| docx-preview | 0.3.7 | Apache-2.0 | renders OOXML documents |
+| xlsx (SheetJS CE) | 0.18.5 | Apache-2.0 | reads workbooks |
+| jszip | 3.10.2 | MIT *(or GPL-3.0-or-later)* | zip container, used under the MIT option |
+
+All three are permissive. None is copyleft, so nothing here forces this repository — or Qbird
+itself — to be open sourced or licensed differently. Apache-2.0 asks for three things, all already
+done: keep the license text (shipped in `LICENSES/`), keep any `NOTICE` file (none of the three
+ships one), and state that the files changed (the generated notice says they were bundled and
+minified).
+
+Nothing in this repository is linked into the Qbird binary: a plugin is a zip the user installs, and
+the main repository contains no third-party preview code at all.

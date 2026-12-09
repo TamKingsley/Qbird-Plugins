@@ -5,16 +5,18 @@
   "type": "module",
   "description": "Preview plugins for Qbird. Each package is a self-contained HTML entry served over qbird-plugin://.",
   "license": "MIT",
+  "workspaces": ["sdk", "packages/*"],
   "scripts": {
-    "build": "node shared/build.mjs",
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/pack.mjs",
+    "verify": "npm run build && node scripts/verify.mjs",
+    "test": "node --test \"packages/**/*.test.mjs\"",
     "fixtures": "node fixtures/generate.mjs",
-    "test": "node --test test/grid_model.test.mjs"
+    "dev": "node dev/harness.mjs"
   },
   "devDependencies": {
     "docx": "^9.16.2",
-    "docx-preview": "^0.3.6",
     "esbuild": "^0.25.10",
-    "fflate": "^0.8.4",
-    "xlsx": "^0.18.5"
+    "fflate": "^0.8.4"
   }
 }

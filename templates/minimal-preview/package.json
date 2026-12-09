@@ -1,0 +1,8 @@
+{
+  "name": "@qbird/hello",
+  "version": "0.1.0",
+  "private": true,
+  "description": "示例插件：把收到的字节按十六进制显示",
+  "type": "module",
+  "license": "MIT"
+}

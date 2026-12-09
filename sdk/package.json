@@ -1,0 +1,17 @@
+{
+  "name": "@qbird/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Handshake, readiness and error reporting for Qbird preview plugins. No rendering.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./manifest": "./types/plugin.d.ts"
+  },
+  "files": ["src", "types", "README.md"],
+  "keywords": ["qbird", "plugin", "preview", "sandbox"],
+  "license": "MIT"
+}

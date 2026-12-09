@@ -1,0 +1,12 @@
+{
+  "id": "org.qbird.hello",
+  "name": "Hello 预览",
+  "version": "0.1.0",
+  "api": 1,
+  "runtime": "sandbox-iframe",
+  "contributes": {
+    "preview": [{ "extensions": ["hello"], "entry": "preview.html" }]
+  },
+  "capabilities": [],
+  "limits": { "timeoutMs": 10000 }
+}

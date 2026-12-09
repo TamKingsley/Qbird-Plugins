@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TamKingsley/Qbird-Plugins/registry/index.schema.json",
+  "title": "Qbird plugin registry index",
+  "description": "The single source the client reads to list plugins. Regenerate entries with `npm run pack`, never by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "plugins"],
+  "properties": {
+    "schema": {
+      "const": 1,
+      "description": "Index format version. Bump only for a breaking change."
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Every installable plugin, official or listed from elsewhere.",
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "version",
+        "api",
+        "tier",
+        "publisher",
+        "summary",
+        "extensions",
+        "sizeBytes",
+        "sha256",
+        "download",
+        "license"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+          "description": "Same id as in the plugin's plugin.json."
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "version": { "type": "string", "pattern": "^[A-Za-z0-9.+-]+$" },
+        "api": {
+          "const": 1,
+          "description": "Protocol the plugin was built against. Duplicated here so the client can filter without downloading."
+        },
+        "tier": {
+          "enum": ["official", "community"],
+          "description": "official is maintained in this repository; community is listed from another repository and reviewed as a manifest, not as code."
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Who to blame. Official entries use qbird."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "One line shown in the marketplace list."
+        },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "string", "pattern": "^[a-z0-9]+$" },
+          "description": "Must be unique across the whole index: two plugins claiming the same extension means one of them silently never runs."
+        },
+        "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 16777216 },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Digest of the archive at download. Catches a corrupted or swapped transfer, not a tampered index."
+        },
+        "download": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Direct link to the installable .zip."
+        },
+        "source": {
+          "type": ["string", "null"],
+          "description": "Path to the package inside this repository for official entries; null for community ones."
+        },
+        "repo": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "Where the community plugin's source lives, so a user can read it before installing."
+        },
+        "homepage": { "type": ["string", "null"], "format": "uri" },
+        "license": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    }
+  }
+}

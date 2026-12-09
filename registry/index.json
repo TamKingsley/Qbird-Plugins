@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "org.qbird.office-preview",
+      "name": "Office 预览",
+      "version": "0.2.0",
+      "api": 1,
+      "tier": "official",
+      "publisher": "qbird",
+      "summary": "只读预览 docx / xlsx，表格用 canvas 自绘网格",
+      "extensions": [
+        "docx",
+        "xls",
+        "xlsx"
+      ],
+      "sizeBytes": 198872,
+      "sha256": "e0899f09353709633620bd8bdaca1ca03b31c43ce9e6cea9f16393bb2ef1dc62",
+      "download": "https://github.com/TamKingsley/Qbird-Plugins/releases/download/office-preview-v0.2.0/office-preview-0.2.0.zip",
+      "source": "packages/office-preview",
+      "repo": null,
+      "homepage": null,
+      "license": "MIT"
+    }
+  ]
+}
