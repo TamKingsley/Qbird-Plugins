@@ -1,5 +1,7 @@
 # Qbird Plugins
 
+**English** | [简体中文](README.zh-CN.md)
+
 Preview plugins for [Qbird](https://github.com/TamKingsley/Qbird). A plugin is one self-contained
 HTML file plus a `plugin.json`; the host serves it over `qbird-plugin://` inside a sandboxed frame
 and hands it the bytes of one attachment.
@@ -7,6 +9,29 @@ and hands it the bytes of one attachment.
 This repository holds the official plugins, the SDK, the template, and the index the marketplace
 reads. The protocol itself lives in the main repository: [`docs/PLUGIN.md`](https://github.com/TamKingsley/Qbird/blob/main/docs/PLUGIN.md)
 and [`docs/PLUGIN.schema.json`](https://github.com/TamKingsley/Qbird/blob/main/docs/PLUGIN.schema.json).
+
+## What ships today
+
+### office-preview 0.3.0
+
+| Format | Renderer | Status |
+| --- | --- | --- |
+| `.docx` | docx-preview, paginated | supported |
+| `.xlsx` / `.xls` | SheetJS reads, canvas paints the grid | supported |
+| `.pptx` | — | not supported |
+| `.doc` / `.ppt` (97-2003 binary) | — | not supported; tells the user to save as a newer format |
+
+The sheet is painted rather than laid out, which buys a few things a generic viewer does not have:
+
+- Column headers and row numbers, full-sheet grid lines, frozen first row/column that stay put.
+- Keyboard: arrows, `PageUp`/`PageDown`, `Home`/`End`, and `Ctrl`+Arrow to jump to the end of the
+  current data block.
+- Selection and copy: `Shift`+Arrow extends, `Ctrl+A` selects all, `Ctrl+C` copies tab-separated so
+  it lands in a spreadsheet as columns.
+- Sheet tabs along the bottom, 50–200% zoom, and rendering limited to the viewport so a 50k-row
+  workbook stays responsive.
+- Follows the host palette: every colour comes from `--qb-*`, so switching theme or brightness
+  repaints the panel live.
 
 ## Layout
 
