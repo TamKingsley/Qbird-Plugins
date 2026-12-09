@@ -265,3 +265,54 @@ export function selectionBounds(selection) {
 export function addressLabel(layout, row, col) {
   return `${columnLabel(layout.originCol + col)}${layout.originRow + row + 1}`;
 }
+
+/// Excel's quoting rule for clipboard fields: a value containing a tab, a
+/// newline or a quote is wrapped in quotes, and its quotes are doubled.
+function quoteField(text) {
+  return /[\t\n"]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/// The selection as tab-separated rows — what every spreadsheet puts on the
+/// clipboard, and what a paste into Excel expects.
+export function rangeText(layout, bounds) {
+  const lines = [];
+  for (let row = bounds.r0; row <= bounds.r1; row += 1) {
+    const fields = [];
+    for (let col = bounds.c0; col <= bounds.c1; col += 1) {
+      fields.push(quoteField(cellText(layout, row, col)));
+    }
+    lines.push(fields.join("\t"));
+  }
+  return lines.join("\n");
+}
+
+/// Ctrl+Arrow, approximately as Excel does it: from an empty cell, skip to the
+/// next filled one; from a filled cell, walk to the last cell of the block. The
+/// two rules are what makes "jump to the end of my data" feel right, and what a
+/// single "move by one" cannot express.
+export function blockEdge(layout, row, col, dRow, dCol) {
+  const empty = (r, c) => cellText(layout, r, c) === "";
+  const filled = !empty(row, col);
+  let r = row;
+  let c = col;
+  for (;;) {
+    const nextRow = r + dRow;
+    const nextCol = c + dCol;
+    if (nextRow < 0 || nextCol < 0 || nextRow >= layout.rows || nextCol >= layout.cols) break;
+    const nextEmpty = empty(nextRow, nextCol);
+    if (filled) {
+      // Stop on the last cell of the block, never step outside it.
+      if (nextEmpty) break;
+      r = nextRow;
+      c = nextCol;
+    } else {
+      // Cross the gap and land on the first filled cell; if the sheet runs out
+      // first, the loop above leaves us on the last row or column.
+      r = nextRow;
+      c = nextCol;
+      if (!nextEmpty) break;
+    }
+  }
+  return { row: r, col: c };
+}
+

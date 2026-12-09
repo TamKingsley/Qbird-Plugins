@@ -3,6 +3,7 @@ import test from "node:test";
 import * as XLSX from "xlsx";
 import {
   addressLabel,
+  blockEdge,
   cellOrigin,
   cellSize,
   cellText,
@@ -15,6 +16,7 @@ import {
   makeLayout,
   mergeIndex,
   metrics,
+  rangeText,
   rowAt,
   selectionBounds,
   visibleCols,
@@ -259,4 +261,41 @@ test("mergeIndex exports a usable index", () => {
   const index = mergeIndex(layout.sheet, layout);
   assert.equal(index.spans.size, 0);
   assert.equal(index.covered.size, 0);
+});
+
+test("a copied range is tab-separated rows", () => {
+  const layout = makeLayout(
+    sheetFrom([
+      ["name", "qty"],
+      ["a", 2],
+      ["b", 3],
+    ]),
+    null,
+  );
+  assert.equal(rangeText(layout, { r0: 0, r1: 1, c0: 0, c1: 1 }), "name\tqty\na\t2");
+});
+
+test("a field with a tab, a newline or a quote is quoted the way Excel does", () => {
+  const layout = makeLayout(sheetFrom([['say "hi"', "a\tb", "x\ny"]]), null);
+  assert.equal(
+    rangeText(layout, { r0: 0, r1: 0, c0: 0, c1: 2 }),
+    '"say ""hi"""\t"a\tb"\t"x\ny"',
+  );
+});
+
+test("Ctrl+Arrow inside a filled block lands on its last cell", () => {
+  const layout = makeLayout(sheetFrom([["a", "b", "c", "", "e"]]), null);
+  assert.deepEqual(blockEdge(layout, 0, 0, 0, 1), { row: 0, col: 2 });
+  // Backwards from the same block: its first cell, not the empty one before it.
+  assert.deepEqual(blockEdge(layout, 0, 2, 0, -1), { row: 0, col: 0 });
+});
+
+test("Ctrl+Arrow from an empty cell lands on the next filled one", () => {
+  const layout = makeLayout(sheetFrom([["a", "", "", "d"]]), null);
+  assert.deepEqual(blockEdge(layout, 0, 1, 0, 1), { row: 0, col: 3 });
+});
+
+test("Ctrl+Arrow stops at the edge of the used range", () => {
+  const layout = makeLayout(sheetFrom([["a"]]), null);
+  assert.deepEqual(blockEdge(layout, 0, 0, 1, 0), { row: 0, col: 0 });
 });

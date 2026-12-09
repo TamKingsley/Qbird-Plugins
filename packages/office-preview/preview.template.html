@@ -4,14 +4,19 @@
     <meta charset="utf-8" />
     <title>Office 预览</title>
     <style>
+      /* Every colour below comes from the host through --qb-* (the SDK sets
+         them). The literal after each comma is the fallback for a host that
+         sends no theme, so the plugin never renders unthemed-but-invisible. */
       :root {
-        --paper: #fffdfa;
-        --ink: #4a3d34;
-        --ink-2: #7a6a5c;
-        --ink-3: #a2948a;
-        --line: #e7dfd6;
-        --accent: #b4703f;
-        --wash: #f6efe6;
+        --paper: var(--qb-surface, #fffdfa);
+        --ink: var(--qb-text, #4a3d34);
+        --ink-2: var(--qb-text-2, #7a6a5c);
+        --ink-3: var(--qb-text-3, #a2948a);
+        --line: var(--qb-line, #e7dfd6);
+        --accent: var(--qb-accent, #b4703f);
+        --wash: var(--qb-bg, #f6efe6);
+        --head: var(--qb-surface-warm, #f6efe6);
+        --ring: var(--qb-focus-ring, var(--accent));
       }
       * { box-sizing: border-box; }
       html, body { height: 100%; }
@@ -29,7 +34,8 @@
         align-items: center;
         gap: 10px;
         padding: 10px 16px;
-        background: rgba(255, 253, 250, 0.94);
+        background: var(--paper);
+        background: color-mix(in srgb, var(--paper) 92%, transparent);
         border-bottom: 1px solid var(--line);
         backdrop-filter: blur(6px);
       }
@@ -44,10 +50,11 @@
       #error {
         margin: 24px;
         padding: 14px 16px;
-        border: 1px solid #e6c9b8;
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--accent);
         border-radius: 10px;
-        background: #fdf3ec;
-        color: #a2472a;
+        background: var(--head);
+        color: var(--ink);
         white-space: pre-wrap;
       }
       main { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; }
@@ -74,6 +81,9 @@
       .grid-scroll { position: absolute; inset: 0; overflow: auto; outline: none; }
       .grid-spacer { width: 1px; height: 1px; }
       .grid-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+      /* The canvas covers the scroller, so the focus ring goes on the wrapper:
+         an outline paints above descendants, an inset shadow does not. */
+      .grid:has(.grid-scroll:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
       #tabbar {
         flex: none;
         display: flex;
@@ -96,7 +106,7 @@
         cursor: pointer;
         white-space: nowrap;
       }
-      #tabbar button:hover { background: rgba(180, 112, 63, 0.06); }
+      #tabbar button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
       #tabbar button[aria-selected="true"] {
         border-bottom-color: var(--accent);
         background: var(--paper);

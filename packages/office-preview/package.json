@@ -1,8 +1,8 @@
 {
   "name": "@qbird/office-preview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "只读预览 docx / xlsx，表格用 canvas 自绘网格",
+  "description": "只读预览 docx / xlsx，表格支持键盘选区与复制",
   "type": "module",
   "license": "MIT",
   "dependencies": {

@@ -6,10 +6,12 @@
 // mattering. Column letters, row numbers, frozen panes, selection and zoom are
 // all drawn by the same pass.
 import * as XLSX from "xlsx";
+import { onTheme } from "@qbird/plugin-sdk";
 import {
   MAX_SCALE,
   MIN_SCALE,
   addressLabel,
+  blockEdge,
   cellOrigin,
   cellSize,
   cellText,
@@ -19,21 +21,40 @@ import {
   isNumeric,
   makeLayout,
   metrics,
+  rangeText,
   selectionBounds,
   visibleCols,
   visibleRows,
 } from "./grid_model.js";
 
-const PAPER = "#fffdfa";
-const INK = "#4a3d34";
-const INK_2 = "#7a6a5c";
-const INK_3 = "#a2948a";
-const LINE = "#e7dfd6";
-const HEAD_FILL = "#f6efe6";
-const HEAD_EDGE = "#ddd2c6";
-const ACCENT = "#b4703f";
-const SELECT_FILL = "rgba(180, 112, 63, 0.13)";
-const SELECT_EDGE = "rgba(180, 112, 63, 0.55)";
+// Host colours arrive as `--qb-*` custom properties (see the SDK). They are
+// read once per paint instead of captured at module scope: a palette swap has to
+// reach a canvas that has already drawn, and CSS cannot restyle pixels.
+const FALLBACK = {
+  paper: "#fffdfa",
+  ink: "#4a3d34",
+  ink2: "#7a6a5c",
+  ink3: "#a2948a",
+  line: "#e7dfd6",
+  headFill: "#f6efe6",
+  headActive: "#efe3d5",
+  accent: "#b4703f",
+};
+
+function readColors() {
+  const style = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
+  return {
+    paper: pick("--qb-surface", FALLBACK.paper),
+    ink: pick("--qb-text", FALLBACK.ink),
+    ink2: pick("--qb-text-2", FALLBACK.ink2),
+    ink3: pick("--qb-text-3", FALLBACK.ink3),
+    line: pick("--qb-line", FALLBACK.line),
+    headFill: pick("--qb-surface-warm", FALLBACK.headFill),
+    headActive: pick("--qb-accent-wash", FALLBACK.headActive),
+    accent: pick("--qb-accent", FALLBACK.accent),
+  };
+}
 
 const FONT_STACK = '"Segoe UI", system-ui, -apple-system, "Microsoft YaHei", sans-serif';
 
@@ -140,6 +161,7 @@ export function renderWorkbook(bytes, host, chrome = {}) {
   host.replaceChildren(wrap);
 
   const ctx = canvas.getContext("2d");
+  let colors = readColors();
   const state = {
     name: "",
     layout: null,
@@ -222,10 +244,10 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const vw = canvas.width / ratio;
     const vh = canvas.height / ratio;
-    ctx.fillStyle = PAPER;
+    ctx.fillStyle = colors.paper;
     ctx.fillRect(0, 0, vw, vh);
     if (layout.rows === 0 || layout.cols === 0) {
-      ctx.fillStyle = INK_3;
+      ctx.fillStyle = colors.ink3;
       ctx.font = `13px ${FONT_STACK}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
@@ -307,7 +329,7 @@ export function renderWorkbook(bytes, host, chrome = {}) {
         ctx.beginPath();
         ctx.rect(origin.x + 1, origin.y, Math.max(1, size.w - 2), size.h);
         ctx.clip();
-        ctx.fillStyle = INK;
+        ctx.fillStyle = colors.ink;
         ctx.textAlign = numeric ? "right" : "left";
         const baseline = Math.round(origin.y + size.h / 2) + 1;
         ctx.fillText(text, numeric ? origin.x + size.w - pad : origin.x + pad, baseline);
@@ -329,7 +351,7 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     ctx.beginPath();
     ctx.rect(clip.x, clip.y, clip.w, clip.h);
     ctx.clip();
-    ctx.strokeStyle = LINE;
+    ctx.strokeStyle = colors.line;
     ctx.lineWidth = 1;
     ctx.beginPath();
     const right = clip.x + clip.w;
@@ -383,12 +405,17 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     w = right - left;
     h = bottom - top;
     if (w <= 0 || h <= 0) return;
-    ctx.fillStyle = SELECT_FILL;
+    // Alpha on a resolved accent colour, so the wash follows the host palette
+    // instead of staying the one brown this plugin shipped with.
+    ctx.save();
+    ctx.globalAlpha = 0.13;
+    ctx.fillStyle = colors.accent;
     ctx.fillRect(left, top, w, h);
+    ctx.restore();
     const focus = state.selection.focus;
     const focusOrigin = cellOrigin(m, layout, focus.row, focus.col, state.scroll);
     const focusSize = cellSize(m, layout, focus.row, focus.col);
-    ctx.strokeStyle = ACCENT;
+    ctx.strokeStyle = colors.accent;
     ctx.lineWidth = 2;
     ctx.strokeRect(
       Math.round(focusOrigin.x) + 1,
@@ -396,16 +423,19 @@ export function renderWorkbook(bytes, host, chrome = {}) {
       Math.max(1, Math.round(focusSize.w) - 2),
       Math.max(1, Math.round(focusSize.h) - 2),
     );
-    ctx.strokeStyle = SELECT_EDGE;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = colors.accent;
     ctx.lineWidth = 1;
     ctx.strokeRect(left + 0.5, top + 0.5, Math.max(1, w - 1), Math.max(1, h - 1));
+    ctx.restore();
   }
 
   function paintHeaders(vw, vh) {
     const layout = state.layout;
     const m = state.m;
     const scroll = state.scroll;
-    ctx.fillStyle = HEAD_FILL;
+    ctx.fillStyle = colors.headFill;
     ctx.fillRect(0, 0, vw, m.headerH);
     ctx.fillRect(0, 0, m.headerW, vh);
 
@@ -421,10 +451,10 @@ export function renderWorkbook(bytes, host, chrome = {}) {
       if (origin.x + width < m.headerW || origin.x > vw) return;
       const active = c >= bounds.c0 && c <= bounds.c1;
       if (active) {
-        ctx.fillStyle = "#efe3d5";
+        ctx.fillStyle = colors.headActive;
         ctx.fillRect(origin.x, 0, width, m.headerH);
       }
-      ctx.fillStyle = active ? ACCENT : INK_2;
+      ctx.fillStyle = active ? colors.accent : colors.ink2;
       ctx.textAlign = "center";
       ctx.fillText(columnLabel(layout.originCol + c), origin.x + width / 2, m.headerH / 2 + 1);
     };
@@ -432,10 +462,10 @@ export function renderWorkbook(bytes, host, chrome = {}) {
       const origin = cellOrigin(m, layout, r, 0, scroll);
       const active = r >= bounds.r0 && r <= bounds.r1;
       if (active) {
-        ctx.fillStyle = "#efe3d5";
+        ctx.fillStyle = colors.headActive;
         ctx.fillRect(0, origin.y, m.headerW, m.rowH);
       }
-      ctx.fillStyle = active ? ACCENT : INK_3;
+      ctx.fillStyle = active ? colors.accent : colors.ink3;
       ctx.textAlign = "center";
       ctx.fillText(String(layout.originRow + r + 1), m.headerW / 2, origin.y + m.rowH / 2 + 1);
     };
@@ -462,7 +492,7 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     for (let r = 0; r < layout.freezeRows; r += 1) drawRowLabel(r);
     ctx.restore();
 
-    ctx.strokeStyle = HEAD_EDGE;
+    ctx.strokeStyle = colors.line;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, m.headerH + 0.5);
@@ -472,7 +502,7 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     ctx.stroke();
 
     if (m.frozenW > 0 || m.frozenH > 0) {
-      ctx.strokeStyle = INK_3;
+      ctx.strokeStyle = colors.ink3;
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (m.frozenW > 0) {
@@ -587,6 +617,165 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     statusbar.append(address, value, count, zoom);
   }
 
+  /// Brings a cell fully into the scrollable area. Frozen rows and columns are
+  /// always on screen, so only the scrollable band is adjusted — moving the
+  /// sheet under a frozen pane would be the one thing it must never do.
+  function ensureVisible(row, col) {
+    const m = state.m;
+    const layout = state.layout;
+    if (!m || !layout) return;
+    // Offset at scroll 0, then solve for the scroll that lands the cell inside.
+    const origin = cellOrigin(m, layout, row, col, { x: 0, y: 0 });
+    const size = cellSize(m, layout, row, col);
+    const viewW = scroller.clientWidth;
+    const viewH = scroller.clientHeight;
+    let x = state.scroll.x;
+    let y = state.scroll.y;
+    if (col >= layout.freezeCols) {
+      const left = m.headerW + m.frozenW;
+      if (origin.x + size.w > x + viewW) x = origin.x + size.w - viewW;
+      if (origin.x < x + left) x = origin.x - left;
+    }
+    if (row >= layout.freezeRows) {
+      const top = m.headerH + m.frozenH;
+      if (origin.y + size.h > y + viewH) y = origin.y + size.h - viewH;
+      if (origin.y < y + top) y = origin.y - top;
+    }
+    scroller.scrollLeft = Math.max(0, Math.round(x));
+    scroller.scrollTop = Math.max(0, Math.round(y));
+    // Read back rather than trusting the request: the browser clamps at the end
+    // of the content, and the next paint has to use the offset that stuck.
+    state.scroll = { x: scroller.scrollLeft, y: scroller.scrollTop };
+  }
+
+  function moveTo(row, col, extend) {
+    const layout = state.layout;
+    if (!layout) return;
+    const focus = {
+      row: Math.min(layout.rows - 1, Math.max(0, row)),
+      col: Math.min(layout.cols - 1, Math.max(0, col)),
+    };
+    // Shift grows the selection from the anchor; a bare arrow starts a new one.
+    if (extend) state.selection.focus = focus;
+    else state.selection = { anchor: focus, focus };
+    ensureVisible(focus.row, focus.col);
+    updateStatus();
+    schedule();
+  }
+
+  let flashTimer = 0;
+  function flash(message) {
+    if (!statusbar) return;
+    const value = statusbar.querySelector("[data-role=value]");
+    if (!value) return;
+    value.textContent = message;
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => updateStatus(), 1600);
+  }
+
+  /// Prefers the async clipboard, falls back to the copy command. A frame
+  /// sandboxed without `allow-same-origin` has an opaque origin, where
+  /// `navigator.clipboard` is frequently denied; `execCommand` still works from
+  /// a key press, which is the only way this is reached.
+  async function writeClipboard(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch {
+      /* denied: use the selection path below */
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } finally {
+      area.remove();
+    }
+    if (!copied) throw new Error("剪贴板不可用");
+  }
+
+  async function copySelection() {
+    const layout = state.layout;
+    if (!layout) return;
+    const area = selectionBounds(state.selection);
+    const rows = area.r1 - area.r0 + 1;
+    const cols = area.c1 - area.c0 + 1;
+    try {
+      await writeClipboard(rangeText(layout, area));
+      flash(`已复制 ${rows}×${cols}`);
+    } catch {
+      flash("复制失败：剪贴板不可用");
+    }
+  }
+
+  /// Keyboard navigation. The canvas has no text to click on, so without this
+  /// the grid is mouse-only and nothing can be selected by keyboard at all.
+  scroller.addEventListener("keydown", (event) => {
+    const layout = state.layout;
+    const m = state.m;
+    if (!layout || !m || event.altKey) return;
+    const focus = state.selection.focus;
+    const jump = event.ctrlKey || event.metaKey;
+    const extend = event.shiftKey;
+    const page = Math.max(1, Math.floor((scroller.clientHeight - m.headerH - m.frozenH) / m.rowH));
+
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown":
+      case "ArrowLeft":
+      case "ArrowRight": {
+        const dRow = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+        const dCol = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+        const target = jump
+          ? blockEdge(layout, focus.row, focus.col, dRow, dCol)
+          : { row: focus.row + dRow, col: focus.col + dCol };
+        moveTo(target.row, target.col, extend);
+        break;
+      }
+      case "PageUp":
+        moveTo(focus.row - page, focus.col, extend);
+        break;
+      case "PageDown":
+        moveTo(focus.row + page, focus.col, extend);
+        break;
+      case "Home":
+        if (jump) moveTo(0, 0, extend);
+        else moveTo(focus.row, 0, extend);
+        break;
+      case "End":
+        if (jump) moveTo(layout.rows - 1, layout.cols - 1, extend);
+        else moveTo(focus.row, layout.cols - 1, extend);
+        break;
+      case "a":
+      case "A":
+        if (!jump) return;
+        state.selection = {
+          anchor: { row: 0, col: 0 },
+          focus: { row: layout.rows - 1, col: layout.cols - 1 },
+        };
+        updateStatus();
+        schedule();
+        break;
+      case "c":
+      case "C":
+        if (!jump) return;
+        void copySelection();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  });
+
   scroller.addEventListener("scroll", () => {
     state.scroll = { x: scroller.scrollLeft, y: scroller.scrollTop };
     schedule();
@@ -610,6 +799,9 @@ export function renderWorkbook(bytes, host, chrome = {}) {
       return;
     }
     event.preventDefault();
+    // preventDefault also suppresses the implicit focus, and without focus the
+    // keydown handler never sees an arrow key.
+    scroller.focus({ preventScroll: true });
     dragOrigin = hit.kind === "cell" ? { row: hit.row, col: hit.col } : null;
     updateStatus();
     schedule();
@@ -639,6 +831,11 @@ export function renderWorkbook(bytes, host, chrome = {}) {
     { passive: false },
   );
 
+  const stopTheme = onTheme(() => {
+    colors = readColors();
+    schedule();
+  });
+
   const observer = new ResizeObserver(resize);
   observer.observe(wrap);
   resize();
@@ -647,6 +844,8 @@ export function renderWorkbook(bytes, host, chrome = {}) {
   host.dataset.sheetMode = "on";
   return {
     destroy() {
+      stopTheme();
+      window.clearTimeout(flashTimer);
       observer.disconnect();
       if (raf) cancelAnimationFrame(raf);
       scroller.replaceChildren();

@@ -1,7 +1,7 @@
 {
   "id": "org.qbird.office-preview",
   "name": "Office 预览",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "runtime": "sandbox-iframe",
   "contributes": {
