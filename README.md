@@ -71,6 +71,41 @@ definePreview(
 | `extension` | `string` | Lowercase, no dot, `""` when the name has none. |
 | `bytes` | `Uint8Array` | A copy. Mutating it affects nothing else. |
 | `size` | `number` | `bytes.byteLength`. |
+| `theme` | `object \| null` | The host palette. `null` on an older host. |
+
+### Theme
+
+The frame is sandboxed into an opaque origin, so it cannot read the app's stylesheets, and
+`prefers-color-scheme` inside it answers for Windows, not for Qbird. The host therefore sends its
+resolved colours with the handshake, and the SDK publishes them as custom properties:
+
+```
+--qb-bg  --qb-surface  --qb-surface-warm  --qb-surface-sunken  --qb-surface-hover
+--qb-line  --qb-text  --qb-text-2  --qb-text-3
+--qb-accent  --qb-accent-soft  --qb-accent-wash  --qb-accent-tint  --qb-on-accent  --qb-focus-ring
+```
+
+Write every colour with a fallback — the host, not the plugin, decides whether a theme is sent:
+
+```css
+body { background: var(--qb-bg, #f6efe6); color: var(--qb-text, #4a3d34); }
+```
+
+`data-qb-mode="light|dark"` and `color-scheme` are set too, for native scrollbars. Switching the
+palette or the brightness re-sends `qbird:theme` with the same token; anything that paints outside
+the CSS engine — a canvas — has to listen and repaint itself:
+
+```js
+import { onTheme } from "@qbird/plugin-sdk";
+
+onTheme((theme) => {
+  colors = readColors(); // re-read the custom properties
+  paint();
+});
+```
+
+The `office-preview` grid is the reference: it reads `--qb-*` on every paint instead of capturing
+the colours once.
 
 ### Behaviour
 

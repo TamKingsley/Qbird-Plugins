@@ -1,6 +1,16 @@
 /// Types for the message the host sends and the report the plugin returns.
 /// Runtime lives in `src/index.js`; nothing here is imported at runtime.
 
+/** The host's live palette, as resolved values rather than variable names. */
+export type PluginTheme = {
+  /** Colour family chosen in settings. */
+  palette: "classic" | "blush";
+  /** Brightness; also mirrored to `data-qb-mode` and `color-scheme`. */
+  mode: "light" | "dark";
+  /** Token name -> CSS value. Anything missing was not sent; use a fallback. */
+  tokens: Record<string, string>;
+};
+
 /** What the host hands to a preview plugin. */
 export type PreviewContext = {
   /** Attachment file name, e.g. `report.xlsx`. Never a path. */
@@ -11,6 +21,11 @@ export type PreviewContext = {
   bytes: Uint8Array;
   /** `bytes.byteLength`, for size checks without touching the buffer. */
   size: number;
+  /**
+   * The host palette, already published as `--qb-*` custom properties. `null`
+   * only when an older host sent none — every colour you read needs a fallback.
+   */
+  theme: PluginTheme | null;
 };
 
 /**
@@ -47,3 +62,13 @@ export function definePreview(
   handler: PreviewHandler | Record<string, PreviewHandler>,
   options?: DefinePreviewOptions,
 ): PreviewRegistration;
+
+/**
+ * Subscribes to palette changes for the life of the page.
+ *
+ * Only needed for drawing that the CSS engine cannot restyle — a canvas keeps
+ * the colours it was painted with, so it has to be redrawn. Returns an
+ * unsubscribe function. The theme sent with the handshake is not reported here;
+ * it is already applied before the handler runs.
+ */
+export function onTheme(listener: (theme: PluginTheme) => void): () => void;
