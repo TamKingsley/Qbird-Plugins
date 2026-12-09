@@ -14,8 +14,8 @@
         "xls",
         "xlsx"
       ],
-      "sizeBytes": 200873,
-      "sha256": "3ec1a971afc7433c26c07b44c31158b5014b9ae151297a2f8ebb5f4b406524d5",
+      "sizeBytes": 200844,
+      "sha256": "4e21f5d6ff522ff651888b683fba6c6e632e541642de357b4551b3b9a7756d98",
       "download": "https://github.com/TamKingsley/Qbird-Plugins/releases/download/office-preview-v0.3.0/office-preview-0.3.0.zip",
       "source": "packages/office-preview",
       "repo": null,
